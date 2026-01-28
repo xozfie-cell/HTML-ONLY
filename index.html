@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Security</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+        }
+        
+        body {
+            background-color: #000;
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+            cursor: none;
+        }
+        
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                transparent 50%,
+                rgba(0, 255, 0, 0.03) 50%
+            );
+            background-size: 100% 4px;
+            z-index: 9999;
+            pointer-events: none;
+            animation: scanline 8s linear infinite;
+        }
+        
+        @keyframes scanline {
+            0% { transform: translateY(0px); }
+            100% { transform: translateY(100vh); }
+        }
+        
+        .glitch-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        .glitch-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            text-align: center;
+            color: #0f0;
+            text-shadow: 0 0 5px #0f0;
+            animation: glitch 0.5s infinite;
+        }
+        
+        @keyframes glitch {
+            0% { transform: translate(-50%, -50%); }
+            20% { transform: translate(-51%, -50%); }
+            40% { transform: translate(-50%, -51%); }
+            60% { transform: translate(-49%, -50%); }
+            80% { transform: translate(-50%, -49%); }
+            100% { transform: translate(-50%, -50%); }
+        }
+        
+        .terminal {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        .terminal-line {
+            margin-bottom: 8px;
+            white-space: nowrap;
+        }
+        
+        .terminal-line::before {
+            content: "> ";
+            color: #0f0;
+        }
+        
+        .error {
+            color: #f00;
+            text-shadow: 0 0 5px #f00;
+        }
+        
+        .warning {
+            color: #ff0;
+            text-shadow: 0 0 5px #ff0;
+        }
+        
+        .file-access {
+            color: #0ff;
+            text-shadow: 0 0 5px #0ff;
+        }
+        
+        .percentage {
+            color: #0f0;
+            font-weight: bold;
+        }
+        
+        .popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 600px;
+            background-color: #111;
+            border: 2px solid #f00;
+            box-shadow: 0 0 30px #f00;
+            z-index: 10000;
+            padding: 30px;
+            text-align: center;
+            display: none;
+            font-family: Arial, sans-serif;
+            color: #fff;
+            border-radius: 5px;
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 10px #f00; }
+            50% { box-shadow: 0 0 30px #f00; }
+            100% { box-shadow: 0 0 10px #f00; }
+        }
+        
+        .popup h2 {
+            color: #f00;
+            margin-bottom: 20px;
+            font-size: 28px;
+        }
+        
+        .popup p {
+            margin-bottom: 25px;
+            font-size: 18px;
+            line-height: 1.5;
+        }
+        
+        .popup button {
+            background-color: #f00;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 18px;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: background-color 0.3s;
+        }
+        
+        .popup button:hover {
+            background-color: #ff3333;
+        }
+        
+        .popup button:disabled {
+            background-color: #666;
+            cursor: not-allowed;
+        }
+        
+        .countdown {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            font-size: 48px;
+            color: #f00;
+            z-index: 1000;
+            text-shadow: 0 0 10px #f00;
+            display: none;
+        }
+        
+        .warning-symbol {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 120px;
+            color: #f00;
+            z-index: 9000;
+            animation: spin 2s linear infinite;
+            display: none;
+        }
+        
+        @keyframes spin {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+        
+        .files-list {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 300px;
+            height: 200px;
+            overflow: hidden;
+            border: 1px solid #0f0;
+            padding: 10px;
+            background-color: rgba(0, 20, 0, 0.8);
+        }
+        
+        .file-item {
+            margin-bottom: 5px;
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            animation: fileDelete 3s forwards;
+        }
+        
+        @keyframes fileDelete {
+            0% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { opacity: 0; transform: translateX(-100%); }
+        }
+        
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 0, 0, 0.05);
+            z-index: 8000;
+            pointer-events: none;
+        }
+        
+        .progress-container {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            height: 30px;
+            background-color: #111;
+            border: 1px solid #0f0;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background-color: #f00;
+            transition: width 0.5s;
+        }
+        
+        .block-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 99999;
+            pointer-events: all;
+        }
+        
+        .prank-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #111;
+            border: 2px solid #0f0;
+            box-shadow: 0 0 30px #0f0;
+            z-index: 100000;
+            padding: 40px;
+            text-align: center;
+            display: none;
+            font-family: Arial, sans-serif;
+            color: #0f0;
+            border-radius: 5px;
+            max-width: 500px;
+            width: 90%;
+        }
+        
+        .prank-message h2 {
+            font-size: 36px;
+            margin-bottom: 20px;
+        }
+        
+        .prank-message p {
+            margin-bottom: 25px;
+            font-size: 20px;
+            line-height: 1.5;
+        }
+        
+        .prank-message button {
+            background-color: #0f0;
+            color: #000;
+            border: none;
+            padding: 12px 30px;
+            font-size: 18px;
+            cursor: pointer;
+            border-radius: 3px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        .prank-message button:hover {
+            background-color: #0c0;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <!-- Scanlines effect -->
+    <div class="scanlines"></div>
+    
+    <!-- Glitch effect -->
+    <div class="glitch-container">
+        <div class="glitch-text" id="glitch-text">SYSTEM BREACH DETECTED</div>
+    </div>
+    
+    <!-- Terminal output -->
+    <div class="terminal">
+        <div class="terminal-line">Initializing system scan...</div>
+        <div class="terminal-line warning">WARNING: Unauthorized access detected</div>
+        <div class="terminal-line error">CRITICAL: Malicious process running</div>
+        <div class="terminal-line file-access">Accessing system files...</div>
+        <div class="terminal-line error">ERROR: Cannot terminate process PID:7843</div>
+        <div class="terminal-line">Scanning network connections...</div>
+        <div class="terminal-line warning">WARNING: Data exfiltration in progress</div>
+        <div class="terminal-line">Encrypting system logs...</div>
+        <div class="terminal-line error">FAILED: Encryption module corrupted</div>
+        <div class="terminal-line">Accessing user data...</div>
+        <div class="terminal-line file-access">Location: C:/Users/Admin/Documents/</div>
+        <div class="terminal-line file-access">Location: C:/Users/Admin/Downloads/</div>
+        <div class="terminal-line file-access">Location: C:/Users/Admin/Desktop/</div>
+        <div class="terminal-line warning">WARNING: Multiple file modifications detected</div>
+        <div class="terminal-line">Attempting to block intrusion...</div>
+        <div class="terminal-line error">FAILED: Security protocols compromised</div>
+        <div class="terminal-line">Sending alert to administrator...</div>
+        <div class="terminal-line error">FAILED: Network connection unstable</div>
+        <div class="terminal-line">Initializing emergency protocols...</div>
+    </div>
+    
+    <!-- Files being "deleted" -->
+    <div class="files-list">
+        <div class="file-item">passwords.txt - ACCESSED</div>
+        <div class="file-item">bank_details.xlsx - ENCRYPTING</div>
+        <div class="file-item">personal_photos/ - SCANNING</div>
+        <div class="file-item">tax_return_2023.pdf - UPLOADING</div>
+        <div class="file-item">emails_backup.db - EXFILTRATING</div>
+        <div class="file-item">browser_history.log - ANALYZING</div>
+        <div class="file-item">system_backup.zip - CORRUPTED</div>
+        <div class="file-item">encryption_keys.dat - STOLEN</div>
+    </div>
+    
+    <!-- Warning symbol -->
+    <div class="warning-symbol" id="warning-symbol">⚠</div>
+    
+    <!-- Overlay -->
+    <div class="overlay"></div>
+    
+    <!-- Countdown -->
+    <div class="countdown" id="countdown">8</div>
+    
+    <!-- Progress bar -->
+    <div class="progress-container" id="progress-container">
+        <div class="progress-bar" id="progress-bar"></div>
+    </div>
+    
+    <!-- System popup (appears after 2 seconds) -->
+    <div class="popup" id="system-popup">
+        <h2>SYSTEM ALERT</h2>
+        <p>The system has detected unusual activity. If this is not you, secure your device immediately!</p>
+        <p><strong>Threat Level: CRITICAL</strong></p>
+        <button id="next-button" disabled>Next</button>
+        <p style="font-size: 14px; margin-top: 15px; color: #ccc;">System lockdown active - 8 seconds remaining</p>
+    </div>
+    
+    <!-- Prank message (appears after 8 seconds) -->
+    <div class="prank-message" id="prank-message">
+        <h2>You've been pranked! 👊</h2>
+        <p>This was a simulated malware attack. No files were accessed, modified, or stolen.</p>
+        <p>Your device is completely safe. This was just a harmless prank to remind you about cybersecurity awareness.</p>
+        <button id="close-button">Close Simulation</button>
+        <p style="font-size: 14px; margin-top: 20px; color: #0a0;">Remember to always keep your antivirus updated and be cautious of suspicious links!</p>
+    </div>
+    
+    <!-- Block screen to prevent interaction -->
+    <div class="block-screen" id="block-screen"></div>
+    
+    <!-- Audio element for keygen sound -->
+    <audio id="keygen-audio" loop>
+        <!-- We'll generate the sound with JavaScript -->
+    </audio>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Elements
+            const systemPopup = document.getElementById('system-popup');
+            const prankMessage = document.getElementById('prank-message');
+            const nextButton = document.getElementById('next-button');
+            const closeButton = document.getElementById('close-button');
+            const countdownElement = document.getElementById('countdown');
+            const warningSymbol = document.getElementById('warning-symbol');
+            const progressContainer = document.getElementById('progress-container');
+            const progressBar = document.getElementById('progress-bar');
+            const blockScreen = document.getElementById('block-screen');
+            const glitchText = document.getElementById('glitch-text');
+            const terminal = document.querySelector('.terminal');
+            
+            // Initialize variables
+            let countdown = 8;
+            let timerInterval;
+            let audioContext;
+            let oscillator;
+            let gainNode;
+            
+            // Start the prank simulation
+            function startPrank() {
+                // Prevent touch/click interaction for 8 seconds
+                blockScreen.style.display = 'block';
+                
+                // Show countdown
+                countdownElement.style.display = 'block';
+                countdownElement.textContent = countdown;
+                
+                // Show warning symbol
+                warningSymbol.style.display = 'block';
+                
+                // Show progress bar
+                progressContainer.style.display = 'block';
+                
+                // Start the keygen sound
+                startKeygenSound();
+                
+                // Add more terminal lines dynamically
+                addTerminalLines();
+                
+                // Start the countdown
+                timerInterval = setInterval(function() {
+                    countdown--;
+                    countdownElement.textContent = countdown;
+                    
+                    // Update progress bar
+                    const progress = 100 - (countdown / 8 * 100);
+                    progressBar.style.width = progress + '%';
+                    
+                    // Change glitch text occasionally
+                    if (countdown % 2 === 0) {
+                        const texts = [
+                            "SYSTEM BREACH DETECTED",
+                            "DATA EXFILTRATION IN PROGRESS",
+                            "CRITICAL THREAT LEVEL",
+                            "SECURITY PROTOCOLS FAILED",
+                            "EMERGENCY LOCKDOWN ACTIVE"
+                        ];
+                        glitchText.textContent = texts[Math.floor(Math.random() * texts.length)];
+                    }
+                    
+                    // Show system popup after 2 seconds
+                    if (countdown === 6) {
+                        systemPopup.style.display = 'block';
+                    }
+                    
+                    // Enable the Next button after 8 seconds
+                    if (countdown === 0) {
+                        clearInterval(timerInterval);
+                        endPrank();
+                    }
+                }, 1000);
+            }
+            
+            // End the prank after 8 seconds
+            function endPrank() {
+                // Stop the keygen sound
+                stopKeygenSound();
+                
+                // Hide system popup and show prank message
+                systemPopup.style.display = 'none';
+                prankMessage.style.display = 'block';
+                
+                // Remove block screen to allow interaction
+                blockScreen.style.display = 'none';
+                
+                // Hide warning symbol and countdown
+                warningSymbol.style.display = 'none';
+                countdownElement.style.display = 'none';
+                progressContainer.style.display = 'none';
+                
+                // Change background to normal
+                document.body.style.animation = 'none';
+                
+                // Add final terminal line
+                const finalLine = document.createElement('div');
+                finalLine.className = 'terminal-line';
+                finalLine.textContent = "Security breach simulation complete. System secure.";
+                terminal.appendChild(finalLine);
+            }
+            
+            // Generate keygen-like sound using Web Audio API
+            function startKeygenSound() {
+                try {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    
+                    // Create multiple oscillators for complex sound
+                    for (let i = 0; i < 3; i++) {
+                        setTimeout(() => {
+                            const osc = audioContext.createOscillator();
+                            const gain = audioContext.createGain();
+                            
+                            osc.connect(gain);
+                            gain.connect(audioContext.destination);
+                            
+                            // Random frequency for keygen-like sound
+                            osc.frequency.value = 100 + Math.random() * 800;
+                            
+                            // Random gain (volume)
+                            gain.gain.value = 0.1 + Math.random() * 0.1;
+                            
+                            // Random waveform
+                            const waveforms = ['sine', 'square', 'sawtooth', 'triangle'];
+                            osc.type = waveforms[Math.floor(Math.random() * waveforms.length)];
+                            
+                            osc.start();
+                            
+                            // Change frequency randomly for effect
+                            setInterval(() => {
+                                osc.frequency.value = 100 + Math.random() * 800;
+                            }, 100 + Math.random() * 200);
+                            
+                            // Store the main oscillator for later use
+                            if (i === 0) {
+                                oscillator = osc;
+                                gainNode = gain;
+                            }
+                        }, i * 300);
+                    }
+                } catch (e) {
+                    console.log("Audio could not be initialized: ", e);
+                }
+            }
+            
+            // Stop the keygen sound
+            function stopKeygenSound() {
+                if (audioContext) {
+                    // Gradually reduce volume
+                    if (gainNode) {
+                        gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.5);
+                    }
+                    
+                    // Stop oscillators after fadeout
+                    setTimeout(() => {
+                        if (audioContext.state !== 'closed') {
+                            audioContext.close();
+                        }
+                    }, 500);
+                }
+            }
+            
+            // Add dynamic terminal lines
+            function addTerminalLines() {
+                const terminalLines = [
+                    "Analyzing memory usage... <span class='percentage'>87%</span>",
+                    "Checking firewall status... <span class='error'>BYPASSED</span>",
+                    "Detecting intrusion vector... <span class='warning'>PHISHING ATTACK</span>",
+                    "Scanning for keyloggers... <span class='error'>3 DETECTED</span>",
+                    "Verifying system integrity... <span class='error'>FAILED</span>",
+                    "Checking for data breaches... <span class='warning'>MULTIPLE DETECTED</span>",
+                    "Attempting to restore backup... <span class='error'>BACKUP CORRUPTED</span>",
+                    "Sending distress signal... <span class='warning'>NO RESPONSE</span>"
+                ];
+                
+                let lineIndex = 0;
+                const lineInterval = setInterval(() => {
+                    if (lineIndex < terminalLines.length) {
+                        const line = document.createElement('div');
+                        line.className = 'terminal-line';
+                        line.innerHTML = terminalLines[lineIndex];
+                        terminal.appendChild(line);
+                        
+                        // Scroll terminal to bottom
+                        terminal.scrollTop = terminal.scrollHeight;
+                        
+                        lineIndex++;
+                    } else {
+                        clearInterval(lineInterval);
+                    }
+                }, 600);
+            }
+            
+            // Event listeners
+            nextButton.addEventListener('click', function() {
+                // This button is disabled for 8 seconds, so this shouldn't fire
+                // until after the prank ends, but just in case:
+                if (countdown > 0) {
+                    return;
+                }
+            });
+            
+            closeButton.addEventListener('click', function() {
+                // Reload the page to reset the simulation
+                location.reload();
+            });
+            
+            // Start the prank after a short delay
+            setTimeout(startPrank, 1000);
+            
+            // Add random visual effects during the simulation
+            setInterval(() => {
+                if (countdown > 0) {
+                    // Random flashes
+                    if (Math.random() > 0.7) {
+                        document.body.style.backgroundColor = '#100';
+                        setTimeout(() => {
+                            document.body.style.backgroundColor = '#000';
+                        }, 100);
+                    }
+                }
+            }, 300);
+        });
+    </script>
+</body>
+</html>
